@@ -4,6 +4,7 @@ import Vision
 import CoreText
 import Synchronization
 import NaturalLanguage
+import Security
 @preconcurrency import Translation
 
 struct AppFailure: LocalizedError {
@@ -43,7 +44,9 @@ enum GameTextClassifier {
         if words.count >= 5, let language = NLLanguageRecognizer.dominantLanguage(for: text),
            language != .english { return nil }
         if headings.contains(where: { lower == $0 || lower.hasPrefix($0 + ":") || lower.hasPrefix($0 + " ") }) { return .objective }
-        if text.range(of: #"^[A-Z][A-Za-z '’-]{0,28}:\s*\S"#, options: .regularExpression) != nil { return .subtitle }
+        // "Speaker: line" needs words after the label; "CPU: 5.0%" from a status bar is no speech.
+        if let label = text.range(of: #"^[A-Z][A-Za-z '’-]{0,28}:\s*"#, options: .regularExpression),
+           text[label.upperBound...].range(of: #"\p{L}{2}"#, options: .regularExpression) != nil { return .subtitle }
         let punctuated = lower.last.map { ".!?…".contains($0) } ?? false
         let conversational = words.contains { ["i", "we", "you", "me", "our", "my", "your", "they"].contains($0) }
         if conversational && (punctuated || words.count >= 3) { return .subtitle }
@@ -210,10 +213,15 @@ enum ProviderChoice: String, CaseIterable, Identifiable {
     case apple = "Apple Çeviri"
     case libre = "LibreTranslate"
     case gemma = "Gemma 4 · Ollama (yerel)"
+    case deepl = "DeepL"
     var id: Self { self }
-    @MainActor func make(address: String, names: String, ollamaModel: String = OllamaTranslator.defaultModel) throws -> any TranslationProvider {
+    @MainActor func make(address: String, names: String, ollamaModel: String = OllamaTranslator.defaultModel, deeplKey: String = "") throws -> any TranslationProvider {
         switch self {
         case .demo: return DemoProvider()
+        case .deepl:
+            let key = deeplKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty else { throw AppFailure("DeepL API anahtarını girin.") }
+            return DeepLTranslator(key: key, names: names)
         case .apple: return Translator(endpoint: nil, names: names)
         case .gemma:
             let model = ollamaModel.trimmingCharacters(in: .whitespaces)
@@ -448,5 +456,102 @@ struct SubtitleHistory {
             value = String(value.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
         }
         return value
+    }
+}
+
+// DeepL's cloud API. Detected text is sent to DeepL; DeepL API Free covers 500,000 characters a
+// month. In a 12-line game sample it kept slang and tone better than Apple Translation.
+@MainActor final class DeepLTranslator: TranslationProvider {
+    private static let speakerLabel = #"^(?:\[[^\]]{1,48}\]\s*|[\p{L}][\p{L} .’'-]{0,38}:\s*)"#
+    // Captions come one at a time; a small limit keeps bursts under DeepL's rate limit.
+    var maxConcurrentRequests: Int { 2 }
+    private let key: String
+    let endpoint: URL
+    private let names: [String]
+    private lazy var network: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        return URLSession(configuration: configuration)
+    }()
+
+    init(key: String, names: String = "", endpoint: URL? = nil) {
+        self.key = key
+        // Free API keys end in ":fx" and are served from a separate host.
+        self.endpoint = endpoint ?? URL(string: key.hasSuffix(":fx") ? "https://api-free.deepl.com/v2/translate" : "https://api.deepl.com/v2/translate")!
+        self.names = names.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    func translate(_ text: String) async throws -> String {
+        // Speaker labels stay verbatim, as with the other providers.
+        if let range = text.range(of: Self.speakerLabel, options: .regularExpression) {
+            let dialogue = String(text[range.upperBound...])
+            let label = text[range].trimmingCharacters(in: CharacterSet(charactersIn: "[]: ").union(.whitespaces))
+            return String(text[range]) + (dialogue.trimmingCharacters(in: .whitespaces).isEmpty ? "" : try await translateBody(dialogue, speaker: label))
+        }
+        return try await translateBody(text, speaker: nil)
+    }
+
+    private func translateBody(_ text: String, speaker: String?) async throws -> String {
+        var kept = ["Geralt", "Ciri", "Roach"] + names
+        if let speaker, !speaker.isEmpty { kept.append(speaker) }
+        // `context` steers the translation and is not billed. Formality falls back silently
+        // where DeepL does not support it for the target language.
+        let body: [String: Any] = [
+            "text": [text], "source_lang": "EN", "target_lang": "TR", "formality": "prefer_less",
+            "context": "Spoken dialogue or a quest objective from a video game subtitle. Character names: \(kept.joined(separator: ", ")).",
+        ]
+        var request = URLRequest(url: endpoint, timeoutInterval: 10)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("DeepL-Auth-Key \(key)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        var attempt = 0
+        while true {
+            let data: Data, response: URLResponse
+            do { (data, response) = try await network.data(for: request) }
+            catch let error as URLError where error.code == .cancelled { throw CancellationError() }
+            catch { throw AppFailure("DeepL’e ulaşılamadı. İnternet bağlantınızı kontrol edin.") }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 429 || (500..<600).contains(status), attempt < 2 {
+                // Too many requests or a temporary outage: wait briefly and try again.
+                attempt += 1
+                try await Task.sleep(for: .milliseconds(400 * attempt))
+                continue
+            }
+            switch status {
+            case 200..<300:
+                let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+                guard let first = (json?["translations"] as? [[String: Any]])?.first, let value = first["text"] as? String,
+                      !value.trimmingCharacters(in: .whitespaces).isEmpty else {
+                    throw AppFailure("DeepL geçerli bir çeviri döndürmedi.")
+                }
+                return value.trimmingCharacters(in: .whitespacesAndNewlines)
+            case 401, 403: throw AppFailure("DeepL API anahtarı geçersiz. Anahtarı DeepL hesabınızdan kopyalayıp yeniden girin.")
+            case 456: throw AppFailure("DeepL’in bu ayki karakter sınırı doldu. Ay başında yenilenir; o zamana kadar başka bir sağlayıcı seçin.")
+            default: throw AppFailure("DeepL isteği başarısız oldu (HTTP \(status)). Biraz sonra yeniden deneyin.")
+            }
+        }
+    }
+}
+
+// The DeepL key stays in the login Keychain, not in preferences.
+enum DeepLKeyStore {
+    private static var query: [String: Any] { [kSecClass as String: kSecClassGenericPassword,
+                                               kSecAttrService as String: "ConsoleTR DeepL", kSecAttrAccount as String: "api-key"] }
+    static func load() -> String {
+        var item: CFTypeRef?
+        var search = query
+        search[kSecReturnData as String] = true
+        guard SecItemCopyMatching(search as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+    static func save(_ key: String) {
+        SecItemDelete(query as CFDictionary)
+        guard !key.isEmpty else { return }
+        var item = query
+        item[kSecValueData as String] = Data(key.utf8)
+        SecItemAdd(item as CFDictionary, nil)
     }
 }

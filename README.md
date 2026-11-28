@@ -21,6 +21,7 @@ Otomatik algılama tutmazsa **manuel alan** seçeneğiyle altyazı ve görev ala
 - Ekran görüntüleri ve okunan metinler **diske kaydedilmez**, yalnızca bellekte işlenir.
 - Apple Çeviri ve Ollama (Gemma) seçeneklerinde metin **bilgisayarınızdan çıkmaz**.
 - LibreTranslate seçeneğinde metin, adresini sizin girdiğiniz sunucuya gönderilir.
+- DeepL seçeneğinde algılanan metin DeepL'e gönderilir. macOS'ta API anahtarı Anahtar Zinciri'nde saklanır; Windows'ta kaydedilmez.
 - Uygulamada telemetri, analiz veya otomatik güncelleme yoktur.
 
 ## Çeviri sağlayıcıları
@@ -29,6 +30,7 @@ Otomatik algılama tutmazsa **manuel alan** seçeneğiyle altyazı ve görev ala
 |---|---|---|---|
 | Apple Çeviri | macOS | Cihazda | macOS'ta varsayılan; en hızlısı (~0,4 sn). |
 | Gemma 4 · Ollama | macOS, Windows | Cihazda | Daha doğal Türkçe, ~0,6–1 sn. Windows'ta varsayılan. [Ollama](https://ollama.com) ve `ollama pull gemma4:e4b-it-qat` gerekir (~6 GB). |
+| DeepL | macOS, Windows | DeepL bulutu | Argo ve tonu Apple Çeviri'den iyi korur. [DeepL API Free](https://www.deepl.com/pro-api) anahtarı gerekir; ayda 500.000 karakter ücretsizdir. |
 | LibreTranslate | macOS, Windows | Seçtiğiniz sunucu | Kendi sunucunuzu kurabilirsiniz. |
 | Çevrimdışı demo | macOS, Windows | Cihazda | Metnin başına “TR:” ekler; algılamayı çeviri gecikmesinden ayrı denemek için. |
 
@@ -99,4 +101,4 @@ Katkılarınızı bekliyoruz. Başlamadan önce [CONTRIBUTING.md](CONTRIBUTING.m
 
 ## English summary
 
-ConsoleTR reads English subtitles and quest notifications from a game window (e.g. PS Remote Play) with on-device OCR, tells captions from objectives and menu text, and draws a Turkish translation next to the source line. Translation runs on-device (Apple Translation on macOS, Gemma 4 via Ollama on macOS and Windows) or on a LibreTranslate server you choose. Screenshots and text are never written to disk. The macOS app (Swift 6) is tested; the Windows app (.NET 10, WPF, Windows OCR) builds in CI but has not yet been tried on real hardware, so test reports are very welcome. Code identifiers and comments are in English; the UI is Turkish. MIT licensed.
+ConsoleTR reads English subtitles and quest notifications from a game window (e.g. PS Remote Play) with on-device OCR, tells captions from objectives and menu text, and draws a Turkish translation next to the source line. Translation runs on-device (Apple Translation on macOS, Gemma 4 via Ollama on macOS and Windows), with DeepL's API, or on a LibreTranslate server you choose. Screenshots and text are never written to disk. The macOS app (Swift 6) is tested; the Windows app (.NET 10, WPF, Windows OCR) builds in CI but has not yet been tried on real hardware, so test reports are very welcome. Code identifiers and comments are in English; the UI is Turkish. MIT licensed.

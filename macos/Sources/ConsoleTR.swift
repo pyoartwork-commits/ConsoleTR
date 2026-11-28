@@ -21,6 +21,10 @@ struct Controls: View {
                         }
                         Button(model.loading ? "Aranıyor…" : "Kaynakları getir") { Task { await model.refresh() } }.disabled(model.loading || model.picking)
                     }
+                    if model.targets.first(where: { $0.id == model.selection })?.kind == .obsMain {
+                        Text("OBS’in ana penceresi seçili: ConsoleTR oyunu küçük önizlemeden ve OBS’in kendi yazılarıyla birlikte okur. Oyun için “Projektör” penceresini seçin.")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                     Button("macOS ile pencere seç…") { model.chooseWindow() }.disabled(model.loading || model.picking)
                     if model.needsPermission {
                         Button("Ekran kaydı ayarlarını aç") { model.openCaptureSettings() }
@@ -65,6 +69,15 @@ struct Controls: View {
                     GridRow { Text("Arka plan opaklığı"); Slider(value: $model.style.opacity, in: 0...1); Text("%\(Int(model.style.opacity * 100))") }
                 }
                 Toggle("Açık renk arka plan", isOn: $model.style.lightBackground)
+                Toggle("Altyazı çevirisini altta sabit şeritte göster", isOn: $model.style.subtitleBand)
+                Text("Açıkken yalnızca altyazı alanı (ekranın alt kısmı) okunur; görev bildirimleri, harita ve menü yazıları çevrilmez. Kapatırsanız her metin kendi yanında çevrilir.").font(.caption).foregroundStyle(.secondary)
+                if model.style.subtitleBand {
+                    HStack {
+                        Text("Şeridin alttan uzaklığı")
+                        Slider(value: $model.style.bandBottom, in: 0...0.4)
+                        Text("%\(Int(model.style.bandBottom * 100))")
+                    }
+                }
             }
             HStack {
                 Button(model.running ? "Durdur" : "Başlat") { if model.running { model.stop() } else { model.start() } }
@@ -160,7 +173,7 @@ private struct RegionPicker: View {
         Window("ConsoleTR", id: "main") {
             Controls(model: model)
                 .environment(\.locale, Locale(identifier: "tr_TR"))
-                .onAppear { model.configureShortcut() }
+                .onAppear { model.restoreSettings(); model.configureShortcut() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await model.becameActive() } }
                 .onDisappear { model.stop(); model.closePicker(); model.shortcut.remove() }
         }.windowResizability(.contentSize)
@@ -175,6 +188,10 @@ private struct RegionPicker: View {
                     if model.provider == .libre {
                         TextField("Sunucu adresi", text: $model.address)
                         Text("Algılanan metin seçtiğiniz sunucuya gönderilir.").font(.caption)
+                    }
+                    if model.provider == .deepl {
+                        SecureField("DeepL API anahtarı", text: $model.deeplKey)
+                        Text("Algılanan metin DeepL’e gönderilir. Ücretsiz anahtar için deepl.com/pro-api adresinden DeepL API Free hesabı açın; ayda 500.000 karakter ücretsizdir. Anahtar bu Mac’in Anahtar Zinciri’nde saklanır.").font(.caption)
                     }
                     if model.provider == .gemma {
                         TextField("Ollama modeli", text: $model.ollamaModel)

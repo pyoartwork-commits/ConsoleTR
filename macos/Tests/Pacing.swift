@@ -42,12 +42,17 @@ import ScreenCaptureKit
         _ = label("Retrieve the package", CGPoint(x: 500, y: 350))
         let caption = label("", CGPoint(x: 120, y: 50), width: 560)
         caption.alignment = .center
+        let standing = label("", CGPoint(x: 120, y: 125), width: 560)
+        standing.alignment = .center
         game.orderFrontRegardless()
         defer { game.orderOut(nil) }
         try await Task.sleep(for: .milliseconds(350))
         let content = try await SCShareableContent.currentProcess
         guard let window = content.windows.first(where: { Int($0.windowID) == game.windowNumber }) else { throw AppFailure("Deneme penceresi bulunamadı.") }
         let model = Controller(), provider = SingleSlot()
+        // Objectives in the top right are only read with per-line overlays; the band is turned on
+        // from step 3.
+        model.style.subtitleBand = false
         model.live = true
         let target = CaptureTarget(id: "game", title: "Oyun testi", filter: SCContentFilter(desktopIndependentWindow: window), displayID: nil, windowID: window.windowID)
         model.targets = [target]
@@ -92,9 +97,14 @@ import ScreenCaptureKit
 
         // 3. A new caption replaces the previous one without an empty gap.
         try await wait("Görev çevirileri tamamlanmadı.") { !model.tracks.isEmpty && model.tracks.allSatisfy { $0.value != nil } }
+        model.style.subtitleBand = true
         caption.stringValue = "Wait for me."
         try await wait("İlk altyazı çevrilmedi.") { shown().contains("TR: Wait for me.") }
         try await Task.sleep(for: .milliseconds(300))
+        func panel(_ text: String) -> NSWindow? {
+            app.windows.first { $0 is NSPanel && $0.isVisible && $0.contentView?.subviews.contains { ($0 as? NSTextField)?.stringValue == text } == true }
+        }
+        let firstBand = panel("TR: Wait for me.")?.frame
         caption.stringValue = "Follow me."
         var gaps = 0, samples = 0
         while !shown().contains("TR: Follow me.") {
@@ -107,6 +117,15 @@ import ScreenCaptureKit
         let captions = shown().filter { $0 == "TR: Wait for me." || $0 == "TR: Follow me." }
         print("Geçişte boş örnek:", gaps, "/", samples, "geçişten sonra altyazı katmanları:", captions)
         guard gaps == 0, captions == ["TR: Follow me."] else { throw AppFailure("Altyazı geçişinde boşluk veya çift katman oluştu.") }
+        // Both captions are shown in one band fixed at the bottom of the window, centred, at the
+        // same height, although "Follow me." is shorter than "Wait for me.".
+        let fixedBottom = game.frame.minY + model.style.bandBottom * game.frame.height
+        guard let firstBand, let secondBand = panel("TR: Follow me.")?.frame,
+              abs(firstBand.minY - fixedBottom) < 1, abs(secondBand.minY - fixedBottom) < 1,
+              abs(firstBand.midX - game.frame.midX) < 2, abs(secondBand.midX - game.frame.midX) < 2 else {
+            throw AppFailure("Altyazı şeridi altta sabit durmadı.")
+        }
+        print("Altyazı şeridi iki satırda aynı yerde:", Int(firstBand.minY), Int(secondBand.minY), "pencere ortası:", Int(game.frame.midX), Int(secondBand.midX))
 
         // 4. Translations remain listed in memory after they leave the screen.
         let pairs = model.recent.map { "\($0.original) → \($0.translation)" }
@@ -114,6 +133,42 @@ import ScreenCaptureKit
         guard pairs.contains("Kratos: Open the door. → TR: Kratos: Open the door."), pairs.first == "Follow me. → TR: Follow me." else {
             throw AppFailure("Son çeviriler listesi eksik.")
         }
-        print("Tek sıralı çeviri önceliği, okuma süresi, kesintisiz geçiş ve son çeviriler testleri geçti.")
+        // 5. A line that stays on screen near the captions (like a status bar did) must not flash
+        //    in the band while the next caption is being translated.
+        caption.stringValue = ""
+        standing.stringValue = "Stay with me."
+        try await wait("Sabit satır çevrilmedi.") { model.recent.contains { $0.original == "Stay with me." } }
+        caption.stringValue = "Okay, so what, we just wait?"
+        try await wait("Altyazı çevrilmedi.") { shown().contains("TR: Okay, so what, we just wait?") }
+        try await Task.sleep(for: .milliseconds(300))
+        caption.stringValue = "Sit tight."
+        var flashes = 0, steps = 0
+        while !shown().contains("TR: Sit tight.") {
+            steps += 1
+            if shown().contains("TR: Stay with me.") { flashes += 1 }
+            if steps > 400 { throw AppFailure("Yeni altyazı çevrilmedi.") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        print("Geçişte sabit satırın şeride girdiği örnek:", flashes, "/", steps)
+        guard flashes == 0 else { throw AppFailure("Ekranda duran başka bir satır altyazılar arasında şeride girdi.") }
+
+        // 6. Text elsewhere on screen, like a sign mid-screen, a phone card on the right or the
+        //    objectives in the top right, is not translated and never replaces the band's caption.
+        standing.stringValue = ""
+        caption.stringValue = "Where are you going?"
+        try await wait("Altyazı çevrilmedi.") { shown().contains("TR: Where are you going?") }
+        _ = label("We need to talk about Ciri.", CGPoint(x: 220, y: 230), width: 360)
+        _ = label("Hello?", CGPoint(x: 620, y: 150), width: 150)
+        var intruded = 0
+        for _ in 0..<150 {
+            if shown().contains(where: { $0 == "TR: We need to talk about Ciri." || $0 == "TR: Hello?" || $0.hasPrefix("TR: Find the key") }) { intruded += 1 }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let asked = provider.calls.filter { $0.contains("Ciri") || $0.contains("Hello") }
+        print("Altyazı dışındaki cümleler: şeride giren örnek", intruded, "/ 150, çeviri isteği:", asked, "şerit:", shown())
+        guard intruded == 0, asked.isEmpty, let kept = panel("TR: Where are you going?")?.frame, abs(kept.minY - fixedBottom) < 1 else {
+            throw AppFailure("Altyazı dışındaki bir cümle çevrildi veya şeritteki altyazının yerini aldı.")
+        }
+        print("Tek sıralı çeviri önceliği, okuma süresi, kesintisiz geçiş, sabit altyazı şeridi, altyazı dışı cümleler ve son çeviriler testleri geçti.")
     }
 }

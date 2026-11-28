@@ -127,6 +127,78 @@ public sealed class OllamaTranslator : ITranslationProvider
     }
 }
 
+/// <summary>
+/// DeepL's cloud API. Detected text is sent to DeepL; DeepL API Free covers 500,000 characters a
+/// month. Mirrors DeepLTranslator in macos/Sources/Core.swift.
+/// </summary>
+public sealed class DeepLTranslator : ITranslationProvider
+{
+    private readonly HttpClient http;
+    private readonly string key;
+    private readonly string[] names;
+
+    public DeepLTranslator(string key, string names = "", HttpClient? http = null, Uri? endpoint = null)
+    {
+        this.key = key.Trim();
+        if (this.key.Length == 0) throw new TranslationException("DeepL API anahtarını girin.");
+        this.names = names.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // Free API keys end in ":fx" and are served from a separate host.
+        Endpoint = endpoint ?? new Uri(this.key.EndsWith(":fx", StringComparison.Ordinal) ? "https://api-free.deepl.com/v2/translate" : "https://api.deepl.com/v2/translate");
+        this.http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+    }
+
+    public Uri Endpoint { get; }
+    // Captions come one at a time; a small limit keeps bursts under DeepL's rate limit.
+    public int MaxConcurrentRequests => 2;
+
+    public async Task<string> TranslateAsync(string text, CancellationToken cancellationToken)
+    {
+        // Speaker labels stay verbatim, as with the other providers.
+        var (label, dialogue) = SpeakerLabel.Split(text);
+        if (label.Length > 0 && dialogue.Trim().Length == 0) return text;
+        var kept = new List<string> { "Geralt", "Ciri", "Roach" };
+        kept.AddRange(names);
+        string speaker = label.Trim().Trim('[', ']', ':').Trim();
+        if (speaker.Length > 0) kept.Add(speaker);
+        // `context` steers the translation and is not billed. Formality falls back silently where
+        // DeepL does not support it for the target language.
+        var body = new Dictionary<string, object>
+        {
+            ["text"] = new[] { dialogue }, ["source_lang"] = "EN", ["target_lang"] = "TR", ["formality"] = "prefer_less",
+            ["context"] = $"Spoken dialogue or a quest objective from a video game subtitle. Character names: {string.Join(", ", kept)}.",
+        };
+        for (int attempt = 0; ; attempt++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, Endpoint) { Content = JsonContent.Create(body) };
+            request.Headers.TryAddWithoutValidation("Authorization", "DeepL-Auth-Key " + key);
+            HttpResponseMessage response;
+            try { response = await http.SendAsync(request, cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception error) when (error is HttpRequestException or TaskCanceledException)
+            {
+                throw new TranslationException("DeepL’e ulaşılamadı. İnternet bağlantınızı kontrol edin.", error);
+            }
+            using (response)
+            {
+                int status = (int)response.StatusCode;
+                if ((status == 429 || status >= 500) && attempt < 2)
+                {
+                    // Too many requests or a temporary outage: wait briefly and try again.
+                    await Task.Delay(400 * (attempt + 1), cancellationToken);
+                    continue;
+                }
+                if (status is 401 or 403) throw new TranslationException("DeepL API anahtarı geçersiz. Anahtarı DeepL hesabınızdan kopyalayıp yeniden girin.");
+                if (status == 456) throw new TranslationException("DeepL’in bu ayki karakter sınırı doldu. Ay başında yenilenir; o zamana kadar başka bir sağlayıcı seçin.");
+                if (!response.IsSuccessStatusCode) throw new TranslationException($"DeepL isteği başarısız oldu (HTTP {status}). Biraz sonra yeniden deneyin.");
+                string? value = null;
+                try { value = JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken))?["translations"]?[0]?["text"]?.GetValue<string>(); }
+                catch (Exception error) when (error is JsonException or InvalidOperationException) { }
+                return !string.IsNullOrWhiteSpace(value) ? label + value.Trim() : throw new TranslationException("DeepL geçerli bir çeviri döndürmedi.");
+            }
+        }
+    }
+}
+
 /// <summary>A LibreTranslate server chosen by the user. Detected text is sent to that server.</summary>
 public sealed class LibreTranslateProvider : ITranslationProvider
 {
