@@ -148,6 +148,8 @@ struct RecentTranslation: Identifiable {
     // followed the captions, moved around the screen. Caption translations share one band fixed
     // at the bottom; only its text changes.
     private let bandKey = UUID()
+    // Whole-window detection, as opposed to regions the user picked.
+    private var automatic = true
     private var trackingTask: Task<Void, Never>?
     private var job: Task<Void, Never>?
     private var capture: LiveCapture?
@@ -282,6 +284,7 @@ struct RecentTranslation: Identifiable {
         let zones = manualRegions
             ? [ScanZone(role: .subtitle, rect: subtitle), ScanZone(role: .objective, rect: objectiveRegion)]
             : [ScanZone(role: nil, rect: region)]
+        automatic = !manualRegions
         history = SubtitleHistory()
         reader = SubtitleReader()
         translations = 0; hits = 0
@@ -385,6 +388,9 @@ struct RecentTranslation: Identifiable {
     private func receive(_ lines: [Detection]) {
         lastLines = lines
         guard enabled, engine != nil else { return }
+        // With the band, sentences away from the captions (a sign, a phone card, a menu) are not
+        // dialogue: translated into the band they replaced the caption with unrelated text.
+        let lines = style.subtitleBand && automatic ? lines.filter { $0.role != .subtitle || Self.inCaptionArea($0.box) } : lines
         var remaining = tracks
         var next: [Track] = []
         for line in lines {
@@ -523,10 +529,15 @@ struct RecentTranslation: Identifiable {
         }
     }
 
-    // Wherever a caption was read, its translation goes to the band; none is drawn mid-screen.
-    // Objectives keep their overlay next to the objective text.
+    // Captions sit in the lower part and start left of centre, whether centred or left-aligned.
+    // Widgets on the right, such as a phone card or dialogue choices, do not.
+    static func inCaptionArea(_ box: CGRect) -> Bool { box.midY >= 0.6 && box.minX < 0.5 }
+
+    // Text read where captions sit goes to the band, including objectives shown there (GTA).
+    // Other objectives keep their overlay next to the objective text. In picked regions the
+    // caption region decides.
     private func inBand(_ track: Track) -> Bool {
-        style.subtitleBand && track.line.role == .subtitle
+        style.subtitleBand && (automatic ? Self.inCaptionArea(track.line.box) : track.line.role == .subtitle)
     }
 
     private func render() {

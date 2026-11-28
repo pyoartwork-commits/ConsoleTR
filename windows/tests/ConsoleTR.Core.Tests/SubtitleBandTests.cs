@@ -11,7 +11,7 @@ public class SubtitleBandTests
         var old = Line("Wait for me.", new NormRect(0.4, 0.86, 0.2, 0.03), 1);
         var current = Line("Follow me.", new NormRect(0.4, 0.86, 0.2, 0.03), 2);
         var untranslated = Line("Get in the car.", new NormRect(0.4, 0.86, 0.2, 0.03), 3, value: null);
-        Assert.Same(current, SubtitleBand.Pick([old, current, untranslated]));
+        Assert.Same(current, SubtitleBand.Pick([old, current, untranslated], automatic: true));
     }
 
     [Fact]
@@ -21,19 +21,31 @@ public class SubtitleBandTests
         var standing = Line("Stay with me.", new NormRect(0.4, 0.72, 0.2, 0.03), 0);
         var previous = Line("Hey, man, I spoke to Brian.", new NormRect(0.35, 0.86, 0.3, 0.03), 5);
         var next = Line("He says he wants to talk to you personally", new NormRect(0.3, 0.86, 0.4, 0.03), 6, value: null);
-        Assert.Same(previous, SubtitleBand.Pick([standing, previous, next]));
+        Assert.Same(previous, SubtitleBand.Pick([standing, previous, next], automatic: true));
     }
 
     [Fact]
-    public void CaptionsReadAnywhereGoToTheBandButObjectivesDoNot()
+    public void SentencesAwayFromTheCaptionsStayOutOfTheBand()
     {
-        // A caption read mid-screen or in a corner must not get an overlay of its own there.
-        var middle = Line("We need to talk.", new NormRect(0.45, 0.45, 0.1, 0.03), 1);
-        var corner = Line("Incoming Call...", new NormRect(0.82, 0.90, 0.08, 0.02), 2);
-        var goal = new Track(new Detection(TextRole.Objective, "Find the key", new NormRect(0.75, 0.2, 0.2, 0.03)), "TR: Find the key", 3);
-        Assert.True(SubtitleBand.Holds(middle));
-        Assert.True(SubtitleBand.Holds(corner));
-        Assert.False(SubtitleBand.Holds(goal));
-        Assert.Same(corner, SubtitleBand.Pick([middle, corner, goal]));
+        // A sign mid-screen or a phone card on the right replaced the caption with unrelated text.
+        var caption = new Detection(TextRole.Subtitle, "Where are you going?", new NormRect(0.35, 0.86, 0.3, 0.03));
+        var sign = new Detection(TextRole.Subtitle, "We need to talk.", new NormRect(0.45, 0.45, 0.1, 0.03));
+        var phone = new Detection(TextRole.Subtitle, "Incoming Call...", new NormRect(0.82, 0.90, 0.08, 0.02));
+        var quest = new Detection(TextRole.Objective, "Find the key", new NormRect(0.75, 0.2, 0.2, 0.03));
+        var leftAligned = new Detection(TextRole.Subtitle, "Follow me.", new NormRect(0.08, 0.82, 0.19, 0.05));
+        Assert.Equal(new[] { caption, quest, leftAligned }, SubtitleBand.Captions([caption, sign, phone, quest, leftAligned], automatic: true));
+        // In picked regions every line of the caption region counts.
+        Assert.Equal(5, SubtitleBand.Captions([caption, sign, phone, quest, leftAligned], automatic: false).Count);
+    }
+
+    [Fact]
+    public void ObjectivesWhereCaptionsSitShareTheBand()
+    {
+        var goal = new Track(new Detection(TextRole.Objective, "Go to Lamar's house", new NormRect(0.4, 0.88, 0.2, 0.03)), "TR: Go to Lamar's house", 1);
+        var quest = new Track(new Detection(TextRole.Objective, "Find the key", new NormRect(0.75, 0.2, 0.2, 0.03)), "TR: Find the key", 2);
+        Assert.True(SubtitleBand.Holds(goal, automatic: true));
+        Assert.False(SubtitleBand.Holds(quest, automatic: true));
+        Assert.False(SubtitleBand.Holds(goal, automatic: false));
+        Assert.Same(goal, SubtitleBand.Pick([goal, quest], automatic: true));
     }
 }

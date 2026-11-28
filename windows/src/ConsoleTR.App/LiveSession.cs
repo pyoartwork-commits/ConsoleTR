@@ -9,6 +9,8 @@ internal sealed class LiveSession
 {
     private readonly IntPtr target;
     private readonly IReadOnlyList<ScanZone> zones;
+    // Whole-window detection, as opposed to regions the user picked.
+    private readonly bool automatic;
     private readonly ITranslationProvider provider;
     private readonly WindowsOcr ocr;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -23,6 +25,7 @@ internal sealed class LiveSession
     {
         this.target = target;
         this.zones = zones;
+        automatic = zones.Count == 1 && zones[0].Role is null;
         this.provider = provider;
         this.ocr = ocr;
         Manager = new TrackManager(provider, () => clock.Elapsed.TotalSeconds);
@@ -91,7 +94,7 @@ internal sealed class LiveSession
             var detections = LineMerger.Merge(zones.Select(zone => (zone, (IReadOnlyList<OcrLine>)lines.Where(l =>
                 l.Box.MidX >= zone.Rect.MinX && l.Box.MidX <= zone.Rect.MaxX && l.Box.MidY >= zone.Rect.MinY && l.Box.MidY <= zone.Rect.MaxY).ToList())));
             Manager.AnchorSize = (frame.Width, frame.Height);
-            Manager.Receive(detections);
+            Manager.Receive(Style.SubtitleBand ? SubtitleBand.Captions(detections, automatic) : detections);
             StatusChanged?.Invoke(Manager.Tracks.Count == 0 ? "Metin bekleniyor…" : "Metinler izleniyor.");
             Updated?.Invoke();
         }
@@ -112,9 +115,9 @@ internal sealed class LiveSession
     private void SyncOverlays(PixelRect? area)
     {
         bool banded = Style.SubtitleBand;
-        var bandTrack = banded ? SubtitleBand.Pick(Manager.Tracks) : null;
+        var bandTrack = banded ? SubtitleBand.Pick(Manager.Tracks, automatic) : null;
         // Lines in the band get no overlay of their own.
-        var shown = Manager.Tracks.Where(t => t.Value is not null && !(banded && SubtitleBand.Holds(t))).ToDictionary(t => t.Id);
+        var shown = Manager.Tracks.Where(t => t.Value is not null && !(banded && SubtitleBand.Holds(t, automatic))).ToDictionary(t => t.Id);
         foreach (var id in overlays.Keys.Where(id => area is null || (id == BandKey ? bandTrack is null : !shown.ContainsKey(id))).ToList())
         {
             overlays[id].Close();

@@ -148,16 +148,23 @@ import ScreenCaptureKit
         print("Geçişte sabit satırın şeride girdiği örnek:", flashes, "/", steps)
         guard flashes == 0 else { throw AppFailure("Ekranda duran başka bir satır altyazılar arasında şeride girdi.") }
 
-        // 6. A caption read mid-screen still goes to the fixed band at the bottom.
+        // 6. Sentences elsewhere on screen, like a sign mid-screen or a phone card on the right,
+        //    are no captions: they are not translated and never replace the caption in the band.
         standing.stringValue = ""
-        caption.frame.origin.y = 230
-        caption.stringValue = "We need to talk about Ciri."
-        try await wait("Ortadaki altyazı çevrilmedi.") { panel("TR: We need to talk about Ciri.") != nil }
-        guard let middle = panel("TR: We need to talk about Ciri.")?.frame,
-              abs(middle.minY - fixedBottom) < 1, abs(middle.midX - game.frame.midX) < 2 else {
-            throw AppFailure("Ekranın ortasında okunan altyazının çevirisi alttaki şeride gitmedi.")
+        caption.stringValue = "Where are you going?"
+        try await wait("Altyazı çevrilmedi.") { shown().contains("TR: Where are you going?") }
+        _ = label("We need to talk about Ciri.", CGPoint(x: 220, y: 230), width: 360)
+        _ = label("Hello?", CGPoint(x: 620, y: 150), width: 150)
+        var intruded = 0
+        for _ in 0..<150 {
+            if shown().contains(where: { $0 == "TR: We need to talk about Ciri." || $0 == "TR: Hello?" }) { intruded += 1 }
+            try await Task.sleep(for: .milliseconds(20))
         }
-        print("Ortada okunan altyazının çevirisi altta:", Int(middle.minY), "beklenen:", Int(fixedBottom))
-        print("Tek sıralı çeviri önceliği, okuma süresi, kesintisiz geçiş, sabit altyazı şeridi ve son çeviriler testleri geçti.")
+        let asked = provider.calls.filter { $0.contains("Ciri") || $0.contains("Hello") }
+        print("Altyazı dışındaki cümleler: şeride giren örnek", intruded, "/ 150, çeviri isteği:", asked, "şerit:", shown())
+        guard intruded == 0, asked.isEmpty, let kept = panel("TR: Where are you going?")?.frame, abs(kept.minY - fixedBottom) < 1 else {
+            throw AppFailure("Altyazı dışındaki bir cümle çevrildi veya şeritteki altyazının yerini aldı.")
+        }
+        print("Tek sıralı çeviri önceliği, okuma süresi, kesintisiz geçiş, sabit altyazı şeridi, altyazı dışı cümleler ve son çeviriler testleri geçti.")
     }
 }
