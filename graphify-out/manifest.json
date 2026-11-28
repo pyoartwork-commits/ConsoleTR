@@ -6,21 +6,21 @@
     "semantic_hash": ""
   },
   "macos/Sources/ConsoleTR.swift": {
-    "mtime": 1795866485.2458322,
-    "seen": 1795876362.619849,
-    "ast_hash": "0dc1bbf2acb4d6c41ded44ed16be1fcf",
+    "mtime": 1795879328.294009,
+    "seen": 1795879628.36605,
+    "ast_hash": "8eaeceffc8eacc3ab05f08e8dc2bdda3",
     "semantic_hash": ""
   },
   "macos/Sources/Controller.swift": {
-    "mtime": 1795876197.5096614,
-    "seen": 1795876362.619853,
-    "ast_hash": "2ff51346b01268b753114b1e2b862a7d",
+    "mtime": 1795879328.2938817,
+    "seen": 1795879628.3660522,
+    "ast_hash": "4d46117459238e41d09c75a273d73606",
     "semantic_hash": ""
   },
   "macos/Sources/Core.swift": {
-    "mtime": 1795722097.686209,
-    "seen": 1795876362.619854,
-    "ast_hash": "3fd8a397a91d104c044eb3950c6b8d4c",
+    "mtime": 1795879376.3048832,
+    "seen": 1795879628.3660522,
+    "ast_hash": "248df12fd1e7f8b4723cc23567c7b5ef",
     "semantic_hash": ""
   },
   "macos/Sources/Overlay.swift": {
@@ -72,9 +72,9 @@
     "semantic_hash": ""
   },
   "macos/Tests/run.sh": {
-    "mtime": 1794766085.7767107,
-    "seen": 1795876362.6198652,
-    "ast_hash": "3bbd0673096c9b7c0bdade65e9b45223",
+    "mtime": 1795879369.8345797,
+    "seen": 1795879628.36606,
+    "ast_hash": "b521f76bdd73f8179bc058354db2f54a",
     "semantic_hash": ""
   },
   "macos/build.sh": {
@@ -120,15 +120,15 @@
     "semantic_hash": ""
   },
   "windows/src/ConsoleTR.App/MainWindow.xaml": {
-    "mtime": 1795866593.851614,
-    "seen": 1795876362.619874,
-    "ast_hash": "1737bd8780f9653e7c9dbfd0c2e241b9",
+    "mtime": 1795879458.213744,
+    "seen": 1795879628.3660648,
+    "ast_hash": "c0bfd8169dd6b329b8e05404d5e339eb",
     "semantic_hash": ""
   },
   "windows/src/ConsoleTR.App/MainWindow.xaml.cs": {
-    "mtime": 1795866593.8517525,
-    "seen": 1795876362.619875,
-    "ast_hash": "74240c0af0463f167d24f08c78717da7",
+    "mtime": 1795879458.2139435,
+    "seen": 1795879628.3660648,
+    "ast_hash": "8c1eeadff1caf3087000825ac16ec556",
     "semantic_hash": ""
   },
   "windows/src/ConsoleTR.App/Native.cs": {
@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   "windows/src/ConsoleTR.Core/Translation.cs": {
-    "mtime": 1794770098.6596806,
-    "seen": 1795876362.619888,
-    "ast_hash": "5933f7843fd34e2cc29d4a995933d4ea",
+    "mtime": 1795879458.2135272,
+    "seen": 1795879628.3660722,
+    "ast_hash": "c34d5c694e3fe558352adb0b556daf08",
     "semantic_hash": ""
   },
   "windows/src/ConsoleTR.Core/TranslationHistory.cs": {
@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1794770482.2608259,
-    "seen": 1795876362.619904,
-    "ast_hash": "1d0c4d84647b8f58b95d14900c8f0345",
+    "mtime": 1795879616.1708362,
+    "seen": 1795879628.366081,
+    "ast_hash": "021f4ebdfa2858f1ea4d5e7a4def7f2e",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -309,6 +309,18 @@
     "mtime": 1794739508.9163947,
     "seen": 1795876362.6199071,
     "ast_hash": "5f2d985ecfca1132b57a33331758ff17",
+    "semantic_hash": ""
+  },
+  "macos/Tests/DeepL.swift": {
+    "mtime": 1795879369.8325276,
+    "seen": 1795879628.366056,
+    "ast_hash": "bd8b16ed656e7454661c99450d456acc",
+    "semantic_hash": ""
+  },
+  "windows/tests/ConsoleTR.Core.Tests/DeepLTests.cs": {
+    "mtime": 1795879458.2141175,
+    "seen": 1795879628.366074,
+    "ast_hash": "dae5e72bd1e33901daeeb3577408d0bf",
     "semantic_hash": ""
   }
 }

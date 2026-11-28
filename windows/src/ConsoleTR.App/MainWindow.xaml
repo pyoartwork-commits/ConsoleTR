@@ -74,6 +74,7 @@
     </DockPanel>
 
     <CheckBox x:Name="BandCheck" Content="Altyazı çevirisini altta sabit şeritte göster" IsChecked="True" Margin="0,8,0,0" Click="BandCheck_Click" />
+    <TextBlock Text="Açıkken yalnızca altyazı alanı (ekranın alt kısmı) okunur; görev bildirimleri, harita ve menü yazıları çevrilmez. Kapatırsanız her metin kendi yanında çevrilir." TextWrapping="Wrap" FontSize="11" Foreground="Gray" Margin="0,2,0,0" />
     <DockPanel Margin="0,4,0,0">
       <TextBlock Text="Şeridin alttan uzaklığı" Width="150" />
       <Slider x:Name="BandSlider" Minimum="0" Maximum="0.4" Value="0.02" ValueChanged="Style_Changed" />

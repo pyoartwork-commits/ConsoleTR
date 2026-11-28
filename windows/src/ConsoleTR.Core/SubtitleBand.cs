@@ -14,15 +14,16 @@ public static class SubtitleBand
     public static bool InCaptionArea(NormRect box) => box.MidY >= 0.6 && box.MinX < 0.5;
 
     /// <summary>
-    /// In whole-window detection, sentences away from the captions (a sign, a phone card, a menu)
-    /// are no dialogue: translated into the band they replaced the caption with unrelated text.
+    /// In whole-window detection only the caption area is read. Text elsewhere (signs, a phone
+    /// card, map labels, menus) replaced the caption with unrelated text, or covered the screen
+    /// with overlays once a fast engine translated all of it.
     /// </summary>
     public static IReadOnlyList<Detection> Captions(IReadOnlyList<Detection> lines, bool automatic) =>
-        automatic ? lines.Where(l => l.Role != TextRole.Subtitle || InCaptionArea(l.Box)).ToList() : lines;
+        automatic ? lines.Where(l => InCaptionArea(l.Box)).ToList() : lines;
 
     /// <summary>
     /// Text read where captions sit goes to the band, including objectives shown there (GTA).
-    /// Other objectives keep their own overlay. In picked regions the caption region decides.
+    /// In picked regions the caption region decides and objectives keep their own overlay.
     /// </summary>
     public static bool Holds(Track track, bool automatic) =>
         automatic ? InCaptionArea(track.Line.Box) : track.Line.Role == TextRole.Subtitle;

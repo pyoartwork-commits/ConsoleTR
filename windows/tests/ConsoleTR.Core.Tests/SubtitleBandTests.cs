@@ -25,15 +25,17 @@ public class SubtitleBandTests
     }
 
     [Fact]
-    public void SentencesAwayFromTheCaptionsStayOutOfTheBand()
+    public void TextAwayFromTheCaptionsIsNotRead()
     {
-        // A sign mid-screen or a phone card on the right replaced the caption with unrelated text.
+        // A sign mid-screen or a phone card on the right replaced the caption with unrelated text,
+        // and map labels covered the screen with overlays.
         var caption = new Detection(TextRole.Subtitle, "Where are you going?", new NormRect(0.35, 0.86, 0.3, 0.03));
         var sign = new Detection(TextRole.Subtitle, "We need to talk.", new NormRect(0.45, 0.45, 0.1, 0.03));
         var phone = new Detection(TextRole.Subtitle, "Incoming Call...", new NormRect(0.82, 0.90, 0.08, 0.02));
         var quest = new Detection(TextRole.Objective, "Find the key", new NormRect(0.75, 0.2, 0.2, 0.03));
         var leftAligned = new Detection(TextRole.Subtitle, "Follow me.", new NormRect(0.08, 0.82, 0.19, 0.05));
-        Assert.Equal(new[] { caption, quest, leftAligned }, SubtitleBand.Captions([caption, sign, phone, quest, leftAligned], automatic: true));
+        // A quest notification or map label away from the captions is not read either.
+        Assert.Equal(new[] { caption, leftAligned }, SubtitleBand.Captions([caption, sign, phone, quest, leftAligned], automatic: true));
         // In picked regions every line of the caption region counts.
         Assert.Equal(5, SubtitleBand.Captions([caption, sign, phone, quest, leftAligned], automatic: false).Count);
     }

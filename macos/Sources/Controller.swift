@@ -405,9 +405,10 @@ struct RecentTranslation: Identifiable {
     private func receive(_ lines: [Detection]) {
         lastLines = lines
         guard enabled, engine != nil else { return }
-        // With the band, sentences away from the captions (a sign, a phone card, a menu) are not
-        // dialogue: translated into the band they replaced the caption with unrelated text.
-        let lines = style.subtitleBand && automatic ? lines.filter { $0.role != .subtitle || Self.inCaptionArea($0.box) } : lines
+        // With the band only the caption area is read. Text elsewhere (signs, a phone card, map
+        // labels, menus) replaced the caption with unrelated text, or covered the screen with
+        // overlays once a fast engine translated all of it.
+        let lines = style.subtitleBand && automatic ? lines.filter { Self.inCaptionArea($0.box) } : lines
         var remaining = tracks
         var next: [Track] = []
         for line in lines {
@@ -551,8 +552,7 @@ struct RecentTranslation: Identifiable {
     static func inCaptionArea(_ box: CGRect) -> Bool { box.midY >= 0.6 && box.minX < 0.5 }
 
     // Text read where captions sit goes to the band, including objectives shown there (GTA).
-    // Other objectives keep their overlay next to the objective text. In picked regions the
-    // caption region decides.
+    // In picked regions the caption region decides and objectives keep their own overlay.
     private func inBand(_ track: Track) -> Bool {
         style.subtitleBand && (automatic ? Self.inCaptionArea(track.line.box) : track.line.role == .subtitle)
     }

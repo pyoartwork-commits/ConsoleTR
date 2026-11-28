@@ -121,6 +121,8 @@ enum Scene {
             let model = Controller(), provider = SlowDemo()
             model.live = true
             model.manualRegions = false
+            // Objectives away from the captions are only read with per-line overlays.
+            model.style.subtitleBand = false
             let target = CaptureTarget(id: "game", title: "Oyun testi", filter: SCContentFilter(desktopIndependentWindow: window), displayID: nil, windowID: window.windowID)
             model.targets = [target]
             model.selection = target.id

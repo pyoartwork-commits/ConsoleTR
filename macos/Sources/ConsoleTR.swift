@@ -70,6 +70,7 @@ struct Controls: View {
                 }
                 Toggle("Açık renk arka plan", isOn: $model.style.lightBackground)
                 Toggle("Altyazı çevirisini altta sabit şeritte göster", isOn: $model.style.subtitleBand)
+                Text("Açıkken yalnızca altyazı alanı (ekranın alt kısmı) okunur; görev bildirimleri, harita ve menü yazıları çevrilmez. Kapatırsanız her metin kendi yanında çevrilir.").font(.caption).foregroundStyle(.secondary)
                 if model.style.subtitleBand {
                     HStack {
                         Text("Şeridin alttan uzaklığı")

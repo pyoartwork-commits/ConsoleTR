@@ -50,6 +50,9 @@ import ScreenCaptureKit
         let content = try await SCShareableContent.currentProcess
         guard let window = content.windows.first(where: { Int($0.windowID) == game.windowNumber }) else { throw AppFailure("Deneme penceresi bulunamadı.") }
         let model = Controller(), provider = SingleSlot()
+        // Objectives in the top right are only read with per-line overlays; the band is turned on
+        // from step 3.
+        model.style.subtitleBand = false
         model.live = true
         let target = CaptureTarget(id: "game", title: "Oyun testi", filter: SCContentFilter(desktopIndependentWindow: window), displayID: nil, windowID: window.windowID)
         model.targets = [target]
@@ -94,6 +97,7 @@ import ScreenCaptureKit
 
         // 3. A new caption replaces the previous one without an empty gap.
         try await wait("Görev çevirileri tamamlanmadı.") { !model.tracks.isEmpty && model.tracks.allSatisfy { $0.value != nil } }
+        model.style.subtitleBand = true
         caption.stringValue = "Wait for me."
         try await wait("İlk altyazı çevrilmedi.") { shown().contains("TR: Wait for me.") }
         try await Task.sleep(for: .milliseconds(300))
@@ -148,8 +152,8 @@ import ScreenCaptureKit
         print("Geçişte sabit satırın şeride girdiği örnek:", flashes, "/", steps)
         guard flashes == 0 else { throw AppFailure("Ekranda duran başka bir satır altyazılar arasında şeride girdi.") }
 
-        // 6. Sentences elsewhere on screen, like a sign mid-screen or a phone card on the right,
-        //    are no captions: they are not translated and never replace the caption in the band.
+        // 6. Text elsewhere on screen, like a sign mid-screen, a phone card on the right or the
+        //    objectives in the top right, is not translated and never replaces the band's caption.
         standing.stringValue = ""
         caption.stringValue = "Where are you going?"
         try await wait("Altyazı çevrilmedi.") { shown().contains("TR: Where are you going?") }
@@ -157,7 +161,7 @@ import ScreenCaptureKit
         _ = label("Hello?", CGPoint(x: 620, y: 150), width: 150)
         var intruded = 0
         for _ in 0..<150 {
-            if shown().contains(where: { $0 == "TR: We need to talk about Ciri." || $0 == "TR: Hello?" }) { intruded += 1 }
+            if shown().contains(where: { $0 == "TR: We need to talk about Ciri." || $0 == "TR: Hello?" || $0.hasPrefix("TR: Find the key") }) { intruded += 1 }
             try await Task.sleep(for: .milliseconds(20))
         }
         let asked = provider.calls.filter { $0.contains("Ciri") || $0.contains("Hello") }
