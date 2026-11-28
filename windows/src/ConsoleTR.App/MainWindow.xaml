@@ -40,12 +40,17 @@
       <TextBlock Text="Çeviri sağlayıcısı" FontWeight="SemiBold" Margin="0,10,0,0" />
       <ComboBox x:Name="ProviderCombo" Margin="0,4,0,4" SelectedIndex="0" SelectionChanged="ProviderCombo_SelectionChanged">
         <ComboBoxItem Content="Gemma 4 · Ollama (yerel)" />
+        <ComboBoxItem Content="DeepL" />
         <ComboBoxItem Content="LibreTranslate" />
         <ComboBoxItem Content="Çevrimdışı demo" />
       </ComboBox>
       <DockPanel x:Name="ModelPanel" Margin="0,2,0,2">
         <TextBlock Text="Ollama modeli" Width="150" VerticalAlignment="Center" />
         <TextBox x:Name="ModelBox" />
+      </DockPanel>
+      <DockPanel x:Name="KeyPanel" Margin="0,2,0,2" Visibility="Collapsed">
+        <TextBlock Text="DeepL API anahtarı" Width="150" VerticalAlignment="Center" />
+        <PasswordBox x:Name="KeyBox" />
       </DockPanel>
       <DockPanel x:Name="AddressPanel" Margin="0,2,0,2" Visibility="Collapsed">
         <TextBlock Text="Sunucu adresi" Width="150" VerticalAlignment="Center" />

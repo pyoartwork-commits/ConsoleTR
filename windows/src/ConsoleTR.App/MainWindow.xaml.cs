@@ -62,15 +62,17 @@ public partial class MainWindow : Window
 
     private void UpdateProviderFields()
     {
-        if (ModelPanel is null || AddressPanel is null || NamesPanel is null || ProviderNote is null || ModelBox is null) return;
+        if (ModelPanel is null || KeyPanel is null || AddressPanel is null || NamesPanel is null || ProviderNote is null || ModelBox is null) return;
         int choice = ProviderCombo.SelectedIndex;
         ModelPanel.Visibility = choice == 0 ? Visibility.Visible : Visibility.Collapsed;
-        AddressPanel.Visibility = choice == 1 ? Visibility.Visible : Visibility.Collapsed;
-        NamesPanel.Visibility = choice == 0 ? Visibility.Visible : Visibility.Collapsed;
+        KeyPanel.Visibility = choice == 1 ? Visibility.Visible : Visibility.Collapsed;
+        AddressPanel.Visibility = choice == 2 ? Visibility.Visible : Visibility.Collapsed;
+        NamesPanel.Visibility = choice is 0 or 1 ? Visibility.Visible : Visibility.Collapsed;
         ProviderNote.Text = choice switch
         {
             0 => "Çeviri bu bilgisayarda Ollama ile yapılır, metin dışarı gönderilmez. Ollama açık olmalı; model yoksa komut isteminde “ollama pull " + ModelBox.Text + "” ile indirin.",
-            1 => "Algılanan metin seçtiğiniz sunucuya gönderilir.",
+            1 => "Algılanan metin DeepL’e gönderilir. Ücretsiz anahtar için deepl.com/pro-api adresinden DeepL API Free hesabı açın; ayda 500.000 karakter ücretsizdir. Anahtar kaydedilmez.",
+            2 => "Algılanan metin seçtiğiniz sunucuya gönderilir.",
             _ => "Demo, algılanan metnin başına “TR:” ekler. Algılamayı çeviri gecikmesinden ayrı denemek içindir.",
         };
     }
@@ -110,7 +112,8 @@ public partial class MainWindow : Window
             ITranslationProvider provider = ProviderCombo.SelectedIndex switch
             {
                 0 => new OllamaTranslator(string.IsNullOrWhiteSpace(ModelBox.Text) ? throw new TranslationException("Ollama model adını girin.") : ModelBox.Text.Trim(), NamesBox.Text),
-                1 => new LibreTranslateProvider(AddressBox.Text.Trim()),
+                1 => new DeepLTranslator(KeyBox.Password, NamesBox.Text),
+                2 => new LibreTranslateProvider(AddressBox.Text.Trim()),
                 _ => new DemoProvider(),
             };
             session = new LiveSession(target.Handle, zones, provider, WindowsOcr.Create()) { Style = CurrentStyle(), Enabled = ShowCheck.IsChecked == true };

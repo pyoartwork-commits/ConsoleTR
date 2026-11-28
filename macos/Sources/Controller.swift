@@ -100,7 +100,12 @@ struct RecentTranslation: Identifiable {
 
 @MainActor final class Controller: ObservableObject {
     @Published var live = false
-    @Published var provider = ProviderChoice.apple
+    @Published var provider = ProviderChoice.apple {
+        didSet { if remembers { UserDefaults.standard.set(provider.rawValue, forKey: "provider") } }
+    }
+    @Published var deeplKey = ""
+    // Only the app remembers its settings; tests start from the defaults.
+    private var remembers = false
     @Published var manualRegions = false
     @Published var objectiveRegion = CGRect(x: 0.55, y: 0.10, width: 0.45, height: 0.40)
     @Published var enabled = true {
@@ -160,6 +165,14 @@ struct RecentTranslation: Identifiable {
 
     // Start loading the accurate OCR model at launch, before the user presses start.
     init() { SubtitleReader.prewarm() }
+
+    // Restores the provider and the DeepL key chosen in an earlier session.
+    func restoreSettings() {
+        guard !remembers else { return }
+        if let saved = UserDefaults.standard.string(forKey: "provider").flatMap(ProviderChoice.init(rawValue:)) { provider = saved }
+        deeplKey = DeepLKeyStore.load()
+        remembers = true
+    }
 
     func previewImage() async throws -> CGImage {
         if live, let target = targets.first(where: { $0.id == selection }) {
@@ -277,8 +290,12 @@ struct RecentTranslation: Identifiable {
         let subtitle = CGRect(x: Double(x)/100, y: Double(y)/100, width: Double(width)/100, height: Double(height)/100)
         let token = UUID()
         generation = token
-        do { engine = try translationProvider ?? provider.make(address: address, names: names, ollamaModel: ollamaModel) }
+        do { engine = try translationProvider ?? provider.make(address: address, names: names, ollamaModel: ollamaModel, deeplKey: deeplKey) }
         catch { status = error.localizedDescription; return }
+        if remembers, provider == .deepl, translationProvider == nil {
+            deeplKey = deeplKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            if deeplKey != DeepLKeyStore.load() { DeepLKeyStore.save(deeplKey) }
+        }
         (engine as? OllamaTranslator)?.prewarm()
         let region = CGRect(x: 0, y: 0, width: 1, height: 1)
         let zones = manualRegions

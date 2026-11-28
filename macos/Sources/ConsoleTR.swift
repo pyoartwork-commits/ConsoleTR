@@ -172,7 +172,7 @@ private struct RegionPicker: View {
         Window("ConsoleTR", id: "main") {
             Controls(model: model)
                 .environment(\.locale, Locale(identifier: "tr_TR"))
-                .onAppear { model.configureShortcut() }
+                .onAppear { model.restoreSettings(); model.configureShortcut() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await model.becameActive() } }
                 .onDisappear { model.stop(); model.closePicker(); model.shortcut.remove() }
         }.windowResizability(.contentSize)
@@ -187,6 +187,10 @@ private struct RegionPicker: View {
                     if model.provider == .libre {
                         TextField("Sunucu adresi", text: $model.address)
                         Text("Algılanan metin seçtiğiniz sunucuya gönderilir.").font(.caption)
+                    }
+                    if model.provider == .deepl {
+                        SecureField("DeepL API anahtarı", text: $model.deeplKey)
+                        Text("Algılanan metin DeepL’e gönderilir. Ücretsiz anahtar için deepl.com/pro-api adresinden DeepL API Free hesabı açın; ayda 500.000 karakter ücretsizdir. Anahtar bu Mac’in Anahtar Zinciri’nde saklanır.").font(.caption)
                     }
                     if model.provider == .gemma {
                         TextField("Ollama modeli", text: $model.ollamaModel)
